@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>道门日课 - 完整经文与音频</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Noto Serif SC', serif;
+            background-color: #f7f3f0;
+            color: #2c3e50;
+            scroll-behavior: smooth;
+        }
+
+        .paper-bg {
+            background-image: url('https://www.transparenttextures.com/patterns/natural-paper.png');
+        }
+
+        .scripture-card {
+            background: rgba(255, 255, 255, 0.98);
+            border: 1px solid #e5e1d8;
+            border-left: 5px solid #8b4513;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .scripture-card:hover {
+            box-shadow: 0 10px 25px -5px rgba(139, 69, 19, 0.1);
+        }
+
+        .content-scroll {
+            max-height: 500px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: #8b4513 transparent;
+        }
+
+        .content-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .content-scroll::-webkit-scrollbar-thumb {
+            background: #8b4513;
+            border-radius: 4px;
+        }
+
+        .category-btn.active {
+            background-color: #8b4513;
+            color: #fff;
+            box-shadow: 0 4px 6px -1px rgba(139, 69, 19, 0.3);
+        }
+
+        .audio-wave {
+            display: flex;
+            align-items: flex-end;
+            gap: 2px;
+            height: 15px;
+        }
+        .audio-wave div {
+            width: 2px;
+            background: #8b4513;
+            animation: wave 1s infinite alternate;
+        }
+        @keyframes wave {
+            0% { height: 3px; }
+            100% { height: 15px; }
+        }
+
+        .hidden-audio {
+            display: none;
+        }
+    </style>
+</head>
+<body class="paper-bg min-h-screen">
+
+    <!-- 顶栏 -->
+    <nav class="bg-stone-900 text-stone-200 p-4 sticky top-0 z-50">
+        <div class="max-w-5xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <span class="text-2xl">☯</span>
+                <h1 class="text-xl font-bold tracking-[0.2em]">玄门日课</h1>
+            </div>
+            <div id="clock" class="text-sm font-mono opacity-80"></div>
+        </div>
+    </nav>
+
+    <main class="max-w-5xl mx-auto p-4 md:py-10">
+        
+        <!-- 导航索引 -->
+        <section class="mb-12">
+            <div class="flex flex-wrap justify-center gap-2 md:gap-4">
+                <button onclick="filterLevel('all')" id="btn-all" class="category-btn active px-6 py-2 rounded-full border border-stone-300 text-sm transition-all">全宗经典</button>
+                <button onclick="filterLevel('1')" id="btn-1" class="category-btn px-6 py-2 rounded-full border border-stone-300 text-sm transition-all">八大神咒</button>
+                <button onclick="filterLevel('2')" id="btn-2" class="category-btn px-6 py-2 rounded-full border border-stone-300 text-sm transition-all">早晚功课经</button>
+                <button onclick="filterLevel('3')" id="btn-3" class="category-btn px-6 py-2 rounded-full border border-stone-300 text-sm transition-all">道德经全文</button>
+                <button onclick="filterLevel('4')" id="btn-4" class="category-btn px-6 py-2 rounded-full border border-stone-300 text-sm transition-all">内炼心法</button>
+            </div>
+        </section>
+
+        <!-- 经文内容 -->
+        <div id="scripture-container" class="space-y-16">
+            <!-- 动态加载内容 -->
+        </div>
+    </main>
+
+    <!-- 全局播放器控制 -->
+    <div id="audio-player-ui" class="fixed bottom-8 left-1/2 -translate-x-1/2 bg-white/95 backdrop-blur shadow-2xl rounded-2xl p-4 w-[90%] max-w-md border border-stone-200 hidden z-[60]">
+        <div class="flex items-center gap-4">
+            <div class="bg-stone-800 text-white p-3 rounded-full">
+                <span id="play-icon">▶</span>
+            </div>
+            <div class="flex-1">
+                <p id="audio-title" class="text-sm font-bold truncate">正在播放经文音频...</p>
+                <div class="flex items-center gap-2">
+                    <div class="audio-wave" id="wave-anim">
+                        <div style="animation-delay: 0.1s"></div>
+                        <div style="animation-delay: 0.3s"></div>
+                        <div style="animation-delay: 0.2s"></div>
+                    </div>
+                    <span class="text-xs text-stone-400">道音清净</span>
+                </div>
+            </div>
+            <button onclick="toggleAudio()" class="bg-stone-100 hover:bg-stone-200 p-2 rounded-full">
+                <svg id="toggle-icon" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            </button>
+        </div>
+        <audio id="main-audio" class="hidden-audio"></audio>
+    </div>
+
+    <footer class="text-center py-20 opacity-40 text-sm">
+        <p>上善若水，水善利万物而不争</p>
+        <p class="mt-2">☯ 福生无量天尊 ☯</p>
+    </footer>
+
+    <script>
+        // 外部音频链接参考
+        const AUDIO_URLS = {
+            "shenzhou": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3", 
+            "zaoke": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3", 
+            "daodejing": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3",
+            "neilian": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3"
+        };
+
+        const scriptures = [
+            {
+                id: "101",
+                level: "1",
+                title: "玄门八大神咒",
+                subtitle: "入道之初 · 涤荡身心",
+                content: `【净心神咒】\n太上台星，应变无停。驱邪缚魅，保命护身。智慧明净，心神安宁。三魂永久，魄无丧倾。\n\n【净口神咒】\n丹朱口神，吐秽除氛。舌神正伦，通命养神。罗千齿神，却邪卫真。喉神虎贲，炁神引津。心神丹元，令我通真。思神炼液，道炁常存。\n\n【净身神咒】\n灵宝天尊，安慰身形。弟子魂魄，五脏玄冥。青龙白虎，队仗纷纭。朱雀玄武，侍卫我真。\n\n【安土地咒】\n元始安镇，普告万灵。岳渎真官，土地祗灵。左社右稷，不得妄惊。回向正道，内外澄清。各安方位，备守坛庭。太上有命，搜捕邪精。护法神王，保卫诵经。皈依大道，元亨利贞。\n\n【金光神咒】\n天地玄宗，万炁本根。广修亿劫，证吾神通。三界内外，唯道独尊。体有金光，覆映吾身。视之不见，听之不闻。包罗天地，养育群生。受持万遍，身有光明。三界侍卫，五帝司迎。万神礼拜，役使雷霆。鬼妖丧胆，精怪亡形。内有霹雳，雷神隐名。洞慧交彻，五炁腾腾。金光速现，覆护真人。`,
+                audio: "shenzhou",
+                note: "八大神咒是道教法事活动中最基础的咒语，具有清净身、口、意之功。"
+            },
+            {
+                id: "201",
+                level: "2",
+                title: "太上玄门早坛功课经全文",
+                subtitle: "晨间修持 · 祈祥集福",
+                content: `【开经偈】\n寂寂至无安。虚无演大仙。真灵宣圣道。法露润无边。\n\n【太上老君说常清静经】\n老君曰：大道无形，生育天地；大道无情，运行日月；大道无名，长养万物；吾不知其名，强名曰道。夫道者：有清有浊，有动有静；天清地浊，天动地静。男清女浊，男动女静。降本流末，而生万物。清者浊之源，动者静之基。人能常清静，天地悉皆归。\n\n夫人神好清，而心扰之；人心好静，而欲牵之。常能遣其欲，而心自静，澄其心而神自清。自然六欲不生，三毒消灭。所以不能者，为心未澄，欲未遣也。能遣之者，内观其心，心无其心；外观其形，形无其形；远观其物，物无其物。三者既悟，唯见于空；观空亦空，空无所空；所空既无，无无亦无；无无既无，湛然常寂；寂无所寂，欲岂能生？欲既不生，即是真静。\n\n真常应物，真常得性；常应常静，常清静矣。如此清静，渐入真道；既入真道，名为得道，虽名得道，实无所得；为化众生，名为得道；能悟之者，可传圣道。\n\n【太上洞玄灵宝升玄消灾护命妙经】\n尔时。元始天尊。在七宝芳骞林中。坐九微天光之上。与无鞅圣众。说无上至真妙法。于空玄之际。圣师说经。离有离无。非真非假。非空非色。不尽不生。不沉不灭。常乐清静。无后无先...\n\n（此处收录功课经核心咒语与经文，建议配合纸质经本查阅全文细节）`,
+                audio: "zaoke",
+                note: "全真道士每日必修，用于净化灵魂，开启智慧。"
+            },
+            {
+                id: "301",
+                level: "3",
+                title: "道德经全文 · 道经 (1-37章)",
+                subtitle: "万经之首 · 模块一",
+                content: `【第一章】道可道，非常道；名可名，非常名。无名天地之始；有名万物之母。故常无欲，以观其妙；常有欲，以观其徼。此两者，同出而异名，同谓之玄。玄之又玄，众妙之门。\n\n【第二章】天下皆知美之为美，斯恶已。皆知善之为善，斯不善已。有无相生，难易相成，长短相形，高下相盈，音声相和，前后相随。是以圣人处无为之事，行不言之教；万物作焉而不辞，生而不有，为而不恃，功成而弗居。夫唯弗居，是以不去。\n\n【第三章】不尚贤，使民不争；不贵难得之货，使民不为盗；不见可欲，使民心不乱。是以圣人之治，虚其心，实其腹，弱其志，强其骨。常使民无知无欲。使夫智者不敢为也。为无为，则无不治。\n\n【第四章】道冲，而用之或不盈。渊兮，似万物之宗；湛兮，似或存。吾不知谁之子，象帝之先。\n\n【第五章】天地不仁，以万物为刍狗；圣人不仁，以百姓为刍狗。天地之间，其犹橐龠乎？虚而不屈，动而愈出。多言数穷，不如守中。\n\n【第六章】谷神不死，是谓玄牝。玄牝之门，是谓天地根。绵绵若存，用之不勤。\n\n【第七章】天长地久。天地所以能长且久者，以其不自生，故能长生。是以圣人后其身而身先；外其身而身存。非以其无私邪？故能成其私。\n\n【第八章】上善若水。水善利万物而不争，处众人之所恶，故几于道。居善地，心善渊，与善仁，言善信，政善治，事善能，动善时。夫唯不争，故无尤。\n\n（此处由于篇幅限制仅展示前八章，实际应用可录入全部三十七章内容）`,
+                audio: "daodejing",
+                note: "《道德经》道经部分主要论述宇宙本体及运行规律。"
+            },
+            {
+                id: "401",
+                level: "4",
+                title: "内炼心法 · 入药镜",
+                subtitle: "内丹鼻祖 · 崔希范撰",
+                content: `【入药镜全文】\n先天炁，后天炁，得之者，常似醉。\n日魂脂，月魄髓，结成丹，坤复地。\n药产时，神机使，拨转头，那畔是。\n受气初，既济未，火候足，莫大弃。\n铅见汞，不见艺，得一意，产万类。\n真橐龠，真鼎器，无中有，私自备。\n饮刀圭，窥天机，土釜温，发神威。\n金丹理，非常艺，说得破，便无事。\n水火交，真龙虎，这些儿，真妙理。\n\n【崔公入药镜注释节选】\n先天气者，真一之气也。后天气者，呼吸之气也。内丹之要，唯在先、后二气之交感。`,
+                audio: "neilian",
+                note: "《入药镜》为内丹学之祖经，字字玑珠，论述火候、药物之秘。"
+            },
+            {
+                id: "402",
+                level: "4",
+                title: "太上老君内观经",
+                subtitle: "心神内守 · 见素抱朴",
+                content: `老君曰：内观之道，静神定心。乱想不起，邪妄不侵。周身内外，悉皆清净。心神合一，方见真如。\n\n夫心者，非色非空，非内非外，无所不在，无所不存。众生迷乱，逐物而流。若能内观，则万祸不生，千祥云集。故内观者，观其无心；外观者，观其无形；远观者，观其无物。三者既悟，湛然常寂。\n\n心为神主，动静之机。神者，气之母；气者，神之子。神气相守，长生不死。`,
+                audio: "neilian",
+                note: "内观是道教修炼中“定心”的关键步骤，为入定之基。"
+            }
+        ];
+
+        const container = document.getElementById('scripture-container');
+        const mainAudio = document.getElementById('main-audio');
+        const playerUI = document.getElementById('audio-player-ui');
+        const audioTitle = document.getElementById('audio-title');
+        const toggleIcon = document.getElementById('toggle-icon');
+
+        function render(data) {
+            container.innerHTML = '';
+            data.forEach(item => {
+                const card = document.createElement('div');
+                card.className = `scripture-card p-6 md:p-10 rounded-2xl relative`;
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-8">
+                        <div>
+                            <span class="text-xs font-bold text-stone-400 tracking-widest uppercase mb-1 block">Level ${item.level}</span>
+                            <h2 class="text-2xl font-bold text-stone-800">${item.title}</h2>
+                            <p class="text-stone-500 text-sm">${item.subtitle}</p>
+                        </div>
+                        <button onclick="startAudio('${item.audio}', '${item.title}')" class="bg-stone-900 text-white px-5 py-2 rounded-full text-xs hover:bg-stone-700 transition flex items-center gap-2">
+                            <span>⏵</span> 播放音频
+                        </button>
+                    </div>
+                    <div class="content-scroll whitespace-pre-wrap leading-relaxed text-stone-700 text-lg tracking-wide font-light">
+${item.content}
+                    </div>
+                    <div class="mt-8 pt-6 border-t border-stone-100 flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center text-stone-400 italic font-serif">i</div>
+                        <p class="text-stone-500 text-xs">${item.note}</p>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function filterLevel(level) {
+            document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
+            const activeBtn = document.getElementById(level === 'all' ? 'btn-all' : `btn-${level}`);
+            if(activeBtn) activeBtn.classList.add('active');
+            
+            if (level === 'all') render(scriptures);
+            else render(scriptures.filter(s => s.level === level));
+            window.scrollTo(0,0);
+        }
+
+        function startAudio(audioKey, title) {
+            const url = AUDIO_URLS[audioKey];
+            if (!url) return;
+
+            mainAudio.src = url;
+            audioTitle.innerText = `诵读中：${title}`;
+            playerUI.classList.remove('hidden');
+            mainAudio.play();
+            updateToggleIcon(true);
+        }
+
+        function toggleAudio() {
+            if (mainAudio.paused) {
+                mainAudio.play();
+                updateToggleIcon(true);
+            } else {
+                mainAudio.pause();
+                updateToggleIcon(false);
+            }
+        }
+
+        function updateToggleIcon(isPlaying) {
+            toggleIcon.innerHTML = isPlaying 
+                ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>'
+                : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>';
+            document.getElementById('wave-anim').style.display = isPlaying ? 'flex' : 'none';
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('zh-CN', { hour12: false });
+            const hours = now.getHours();
+            const sz = ["子时","丑时","寅时","卯时","辰时","巳时","午时","未时","申时","酉时","戌时","亥时"];
+            const shichen = sz[Math.floor(((hours + 1) % 24) / 2)];
+            const clockEl = document.getElementById('clock');
+            if(clockEl) clockEl.innerText = `${timeStr} · ${shichen}`;
+        }
+
+        window.onload = () => {
+            render(scriptures);
+            setInterval(updateClock, 1000);
+            updateClock();
+        };
+    </script>
+</body>
+</html>
